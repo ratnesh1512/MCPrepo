@@ -66,7 +66,7 @@ export function validateBranchName(branch: string): string {
   if (sanitized.includes("..")) {
     throw new Error("Branch name cannot contain '..'");
   }
-  if (/[\\s~^:?*[\\\\\\]]/.test(sanitized)) {
+  if (/[\s~^:?*[\\\]]/.test(sanitized)) {
     throw new Error("Branch name contains invalid characters");
   }
   if (sanitized.startsWith("/") || sanitized.endsWith("/")) {

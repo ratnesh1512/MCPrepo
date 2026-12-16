@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { githubRequest } from "../common/utils.js";
 import {
   GitHubPullRequestSchema,
   GitHubIssueAssigneeSchema,
   GitHubRepositorySchema,
 } from "../common/types.js";
-import { githubRequest } from "../common/utils.js";
 
+// Schema definitions
 export const PullRequestFileSchema = z.object({
   sha: z.string(),
   filename: z.string(),
@@ -74,6 +75,7 @@ export const PullRequestReviewSchema = z.object({
   author_association: z.string()
 });
 
+// Input schemas
 export const CreatePullRequestSchema = z.object({
   owner: z.string().describe("Repository owner (username or organization)"),
   repo: z.string().describe("Repository name"),
@@ -137,7 +139,7 @@ export const MergePullRequestSchema = z.object({
 
 export const GetPullRequestFilesSchema = z.object({
   owner: z.string().describe("Repository owner (username or organization)"),
-  repo: z.string().describe("Repository name"),
+  repo: z.string().describe("Repository name"), 
   pull_number: z.number().describe("Pull request number")
 });
 
@@ -166,14 +168,20 @@ export const GetPullRequestReviewsSchema = z.object({
   pull_number: z.number().describe("Pull request number")
 });
 
+// Function implementations
 export async function createPullRequest(
   params: z.infer<typeof CreatePullRequestSchema>
 ): Promise<z.infer<typeof GitHubPullRequestSchema>> {
   const { owner, repo, ...options } = CreatePullRequestSchema.parse(params);
+
   const response = await githubRequest(
     `https://api.github.com/repos/${owner}/${repo}/pulls`,
-    { method: "POST", body: options }
+    {
+      method: "POST",
+      body: options,
+    }
   );
+
   return GitHubPullRequestSchema.parse(response);
 }
 
@@ -182,7 +190,9 @@ export async function getPullRequest(
   repo: string,
   pullNumber: number
 ): Promise<z.infer<typeof GitHubPullRequestSchema>> {
-  const response = await githubRequest(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}`);
+  const response = await githubRequest(
+    `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}`
+  );
   return GitHubPullRequestSchema.parse(response);
 }
 
@@ -192,6 +202,7 @@ export async function listPullRequests(
   options: Omit<z.infer<typeof ListPullRequestsSchema>, 'owner' | 'repo'>
 ): Promise<z.infer<typeof GitHubPullRequestSchema>[]> {
   const url = new URL(`https://api.github.com/repos/${owner}/${repo}/pulls`);
+  
   if (options.state) url.searchParams.append('state', options.state);
   if (options.head) url.searchParams.append('head', options.head);
   if (options.base) url.searchParams.append('base', options.base);
@@ -199,6 +210,7 @@ export async function listPullRequests(
   if (options.direction) url.searchParams.append('direction', options.direction);
   if (options.per_page) url.searchParams.append('per_page', options.per_page.toString());
   if (options.page) url.searchParams.append('page', options.page.toString());
+
   const response = await githubRequest(url.toString());
   return z.array(GitHubPullRequestSchema).parse(response);
 }
@@ -211,7 +223,10 @@ export async function createPullRequestReview(
 ): Promise<z.infer<typeof PullRequestReviewSchema>> {
   const response = await githubRequest(
     `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/reviews`,
-    { method: 'POST', body: options }
+    {
+      method: 'POST',
+      body: options,
+    }
   );
   return PullRequestReviewSchema.parse(response);
 }
@@ -224,7 +239,10 @@ export async function mergePullRequest(
 ): Promise<any> {
   return githubRequest(
     `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/merge`,
-    { method: 'PUT', body: options }
+    {
+      method: 'PUT',
+      body: options,
+    }
   );
 }
 
@@ -233,7 +251,9 @@ export async function getPullRequestFiles(
   repo: string,
   pullNumber: number
 ): Promise<z.infer<typeof PullRequestFileSchema>[]> {
-  const response = await githubRequest(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/files`);
+  const response = await githubRequest(
+    `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/files`
+  );
   return z.array(PullRequestFileSchema).parse(response);
 }
 
@@ -245,7 +265,10 @@ export async function updatePullRequestBranch(
 ): Promise<void> {
   await githubRequest(
     `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/update-branch`,
-    { method: "PUT", body: expectedHeadSha ? { expected_head_sha: expectedHeadSha } : undefined }
+    {
+      method: "PUT",
+      body: expectedHeadSha ? { expected_head_sha: expectedHeadSha } : undefined,
+    }
   );
 }
 
@@ -254,7 +277,9 @@ export async function getPullRequestComments(
   repo: string,
   pullNumber: number
 ): Promise<z.infer<typeof PullRequestCommentSchema>[]> {
-  const response = await githubRequest(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/comments`);
+  const response = await githubRequest(
+    `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/comments`
+  );
   return z.array(PullRequestCommentSchema).parse(response);
 }
 
@@ -263,7 +288,9 @@ export async function getPullRequestReviews(
   repo: string,
   pullNumber: number
 ): Promise<z.infer<typeof PullRequestReviewSchema>[]> {
-  const response = await githubRequest(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/reviews`);
+  const response = await githubRequest(
+    `https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/reviews`
+  );
   return z.array(PullRequestReviewSchema).parse(response);
 }
 
@@ -272,8 +299,13 @@ export async function getPullRequestStatus(
   repo: string,
   pullNumber: number
 ): Promise<z.infer<typeof CombinedStatusSchema>> {
+  // First get the PR to get the head SHA
   const pr = await getPullRequest(owner, repo, pullNumber);
   const sha = pr.head.sha;
-  const response = await githubRequest(`https://api.github.com/repos/${owner}/${repo}/commits/${sha}/status`);
+
+  // Then get the combined status for that SHA
+  const response = await githubRequest(
+    `https://api.github.com/repos/${owner}/${repo}/commits/${sha}/status`
+  );
   return CombinedStatusSchema.parse(response);
 }
